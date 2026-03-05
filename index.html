@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <!-- Configurações para Mobile e Tela Cheia no iOS -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Archneer">
+    <meta name="theme-color" content="#09090b">
+    
+    <title>Archneer Cloud</title>
+    
+    <!-- Bibliotecas Necessárias -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@300;400;500;700&display=swap');
+        
+        body { 
+            font-family: 'Montserrat', sans-serif; 
+            background-color: #09090b; /* zinc-950 */
+            color: white; 
+            margin: 0; 
+            padding: 0; 
+            overflow: hidden;
+            /* Previne o "bounce" no iOS */
+            overscroll-behavior-y: none;
+        }
+        
+        .font-serif { font-family: 'Playfair Display', serif; }
+        
+        /* Oculta a barra de rolagem mas mantém o scroll funcionando */
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Animação do Scanner da IA */
+        @keyframes scan {
+            0% { transform: translateY(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(1000%); opacity: 0; }
+        }
+        .animate-scan { animation: scan 2s ease-in-out infinite; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Ícones em SVG para garantir funcionamento offline/mobile perfeito
+        const Icons = {
+            Cloud: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.5 19x0a6.7 6.7 0 0 0-6.7-6.7c-3.2 0-6 2.2-6.5 5.4A4.8 4.8 0 0 0 9 22.5h8.5a4.5 4.5 0 0 0 0-9Z"/></svg>,
+            Home: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+            Film: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="2.18" ry="2.18"/><line x1="7" x2="7" y1="2" y2="22"/><line x1="17" x2="17" y1="2" y2="22"/><line x1="2" x2="22" y1="12" y2="12"/><line x1="2" x2="7" y1="7" y2="7"/><line x1="2" x2="7" y1="17" y2="17"/><line x1="17" x2="22" y1="17" y2="17"/><line x1="17" x2="22" y1="7" y2="7"/></svg>,
+            BrainCircuit: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4.5a2.5 2.5 0 0 0-4.96-.46 2.5 2.5 0 0 0-1.98 3 2.5 2.5 0 0 0-1.32 4.24 3 3 0 0 0 .34 5.58 2.5 2.5 0 0 0 2.96 3.08 2.5 2.5 0 0 0 4.91.05L12 20V4.5Z"/><path d="M16 8V5c0-1.1.9-2 2-2"/><path d="M12 13h4"/><path d="M12 18h6a2 2 0 0 1 2 2v1"/><path d="M12 8h8"/><circle cx="16" cy="13" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="21" r="2"/><circle cx="18" cy="3" r="2"/></svg>,
+            Users: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+            Search: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>,
+            Bell: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>,
+            Play: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
+            Sparkles: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>,
+            Camera: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>,
+            Scissors: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" x2="8.12" y1="4" y2="15.88"/><line x1="14.47" x2="20" y1="14.48" y2="20"/><line x1="8.12" x2="12" y1="8.12" y2="12"/></svg>,
+            CheckCircle2: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>,
+            SlidersHorizontal: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>,
+            Wand2: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="10 2 8 6 4 8 8 10 10 14 12 10 16 8 12 6 10 2"/><polyline points="22 18 20 20 18 22 20 24 22 20 24 18 22 18"/><path d="m21 3-18 18"/></svg>,
+            Maximize2: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>,
+            Download: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>,
+            MonitorPlay: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M10 7.5v6l5-3-5-3z"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('simulator');
+            const [isProcessing, setIsProcessing] = useState(false);
+            const [simStep, setSimStep] = useState(0); 
+            const [sliderPos, setSliderPos] = useState(50);
+
+            const handleGenerateAI = () => {
+                setIsProcessing(true);
+                setSimStep(1);
+                setTimeout(() => {
+                    setIsProcessing(false);
+                    setSimStep(2);
+                }, 3000);
+            };
+
+            const handleSliderMove = (e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                let clientX = e.clientX;
+                if(e.touches && e.touches.length > 0) {
+                    clientX = e.touches[0].clientX;
+                }
+                const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
+                const percentage = (x / rect.width) * 100;
+                setSliderPos(percentage);
+            };
+
+            return (
+                <div className="flex h-[100dvh] w-full bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
+                    
+                    {/* SIDEBAR DESKTOP (Escondida no iPhone) */}
+                    <aside className="w-64 bg-zinc-900 border-r border-zinc-800 flex-col hidden md:flex shrink-0">
+                        <div className="h-20 flex items-center px-6 border-b border-zinc-800">
+                            <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
+                                    <Icons.Cloud className="w-5 h-5 text-zinc-900" />
+                                </div>
+                                <span className="font-serif text-xl font-bold tracking-widest text-white">
+                                    ARCH<span className="text-amber-500">NEER</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <nav className="flex-1 py-6 px-4 space-y-2 overflow-y-auto hide-scrollbar">
+                            <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-4 px-2">Menu Principal</div>
+                            <NavItem icon={<Icons.Home />} label="Dashboard" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
+                            <NavItem icon={<Icons.Film />} label="Biblioteca 4K" active={activeTab === 'library'} onClick={() => setActiveTab('library')} />
+                            <NavItem icon={<Icons.BrainCircuit />} label="Simulador IA" active={activeTab === 'simulator'} onClick={() => setActiveTab('simulator')} badge="PRO" />
+                            <NavItem icon={<Icons.Users />} label="Pacientes" active={activeTab === 'patients'} onClick={() => setActiveTab('patients')} />
+                        </nav>
+                    </aside>
+
+                    {/* ÁREA PRINCIPAL */}
+                    <main className="flex-1 flex flex-col h-full w-full relative">
+                        
+                        {/* HEADER MOBILE E DESKTOP */}
+                        <header className="h-16 md:h-20 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800 flex items-center justify-between px-4 md:px-8 shrink-0 z-20 pt-safe">
+                            {/* Logo apenas no mobile */}
+                            <div className="md:hidden flex items-center gap-2">
+                                <div className="w-6 h-6 rounded bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center">
+                                    <Icons.Cloud className="w-4 h-4 text-zinc-900" />
+                                </div>
+                                <span className="font-serif text-sm font-bold tracking-widest text-white">
+                                    ARCH<span className="text-amber-500">NEER</span>
+                                </span>
+                            </div>
+
+                            <div className="hidden md:flex items-center bg-zinc-900 border border-zinc-800 rounded-full px-4 py-2 w-96">
+                                <Icons.Search className="w-4 h-4 text-zinc-500" />
+                                <input type="text" placeholder="Buscar vídeos..." className="bg-transparent border-none outline-none text-sm text-white ml-3 w-full placeholder:text-zinc-600"/>
+                            </div>
+
+                            <div className="flex items-center gap-2 md:gap-4">
+                                <button className="hidden md:flex relative p-2 text-zinc-400">
+                                    <Icons.Bell className="w-5 h-5" />
+                                </button>
+                                <button className="flex items-center gap-2 bg-amber-500/10 text-amber-500 border border-amber-500/20 px-3 py-1.5 md:px-4 md:py-2 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest">
+                                    <Icons.MonitorPlay className="w-3 h-3 md:w-4 md:h-4" /> <span className="hidden sm:inline">Tela Paciente</span>
+                                </button>
+                            </div>
+                        </header>
+
+                        {/* CONTEÚDO DAS TELAS */}
+                        <div className="flex-1 overflow-y-auto hide-scrollbar pb-24 md:pb-8 p-4 md:p-8 w-full">
+                            
+                            {/* === DASHBOARD === */}
+                            {activeTab === 'dashboard' && (
+                                <div className="max-w-6xl mx-auto space-y-6 md:space-y-8">
+                                    <div>
+                                        <h1 className="text-2xl md:text-3xl font-serif font-bold text-white">Bom dia, Dr. Roberto.</h1>
+                                        <p className="text-zinc-400 text-sm md:text-base mt-1">Resumo do seu motor de vendas hoje.</p>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+                                        <StatCard title="Simulações IA" value="124" trend="+12%" />
+                                        <StatCard title="Vídeos Assistidos" value="89" trend="Alta" />
+                                        <StatCard title="Conversão" value="68%" trend="+5%" highlight />
+                                        <StatCard title="Nuvem" value="45 GB" trend="Ilimitado" />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
+                                        <div className="bg-gradient-to-br from-zinc-900 to-zinc-800 border border-zinc-700 rounded-2xl p-6 relative overflow-hidden group lg:order-2">
+                                            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 blur-2xl rounded-full"></div>
+                                            <Icons.BrainCircuit className="w-8 h-8 text-amber-500 mb-4" />
+                                            <h3 className="font-serif text-xl font-bold mb-2">Novo Planejamento IA</h3>
+                                            <p className="text-xs text-zinc-400 mb-6">Inicie uma nova simulação de DSD ou Harmonização Facial.</p>
+                                            <button onClick={() => setActiveTab('simulator')} className="w-full bg-white text-zinc-950 font-bold py-3 rounded-lg text-xs uppercase tracking-widest">
+                                                Abrir Simulador
+                                            </button>
+                                        </div>
+
+                                        <div className="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 md:p-6 lg:order-1">
+                                            <div className="flex items-center justify-between mb-4">
+                                                <h3 className="font-bold text-base md:text-lg">Adicionados Recentemente</h3>
+                                            </div>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <VideoCard title="Implante Cone Morse" category="Odonto" img="https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=500&q=80" />
+                                                <VideoCard title="Fios de Sustentação" category="Estética" img="https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=500&q=80" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* === BIBLIOTECA === */}
+                            {activeTab === 'library' && (
+                                <div className="max-w-6xl mx-auto space-y-4 md:space-y-6">
+                                    <div>
+                                        <h1 className="text-2xl md:text-3xl font-serif font-bold text-white">Biblioteca 4K</h1>
+                                        <p className="text-zinc-400 text-sm mt-1">Demonstrativos visuais de alta fidelidade.</p>
+                                    </div>
+                                    <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-2">
+                                        <span className="px-3 py-1 bg-amber-500/20 text-amber-500 border border-amber-500/20 rounded-full text-xs font-bold whitespace-nowrap">Todos</span>
+                                        <span className="px-3 py-1 bg-zinc-900 text-zinc-400 border border-zinc-800 rounded-full text-xs font-bold whitespace-nowrap">Odontologia</span>
+                                        <span className="px-3 py-1 bg-zinc-900 text-zinc-400 border border-zinc-800 rounded-full text-xs font-bold whitespace-nowrap">Estética Facial</span>
+                                        <span className="px-3 py-1 bg-zinc-900 text-zinc-400 border border-zinc-800 rounded-full text-xs font-bold whitespace-nowrap">Capilar</span>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 pt-2">
+                                        <VideoCard title="Técnica FUE Capilar" category="Capilar" time="03:45" img="https://images.unsplash.com/photo-1517832606299-7ae9b720a186?w=800&q=80" />
+                                        <VideoCard title="Lentes de Contato" category="Odonto" time="02:10" img="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=800&q=80" />
+                                        <VideoCard title="Toxina Botulínica" category="Estética" time="01:55" img="https://images.unsplash.com/photo-1612282130134-49784d98ac61?w=800&q=80" />
+                                        <VideoCard title="Enxerto Ósseo" category="Cirurgia" time="04:20" img="https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=800&q=80" />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* === SIMULADOR IA (O WOW FACTOR) === */}
+                            {activeTab === 'simulator' && (
+                                <div className="max-w-6xl mx-auto h-full flex flex-col space-y-4">
+                                    <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+                                        <div>
+                                            <h1 className="text-2xl md:text-3xl font-serif font-bold text-white flex items-center gap-2">
+                                                Simulador IA <Icons.Sparkles className="text-amber-500 w-5 h-5" />
+                                            </h1>
+                                        </div>
+                                        <div className="flex gap-2 w-full md:w-auto">
+                                            <button className="flex-1 md:flex-none bg-zinc-800 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-2">
+                                                <Icons.Download className="w-3 h-3" /> Salvar
+                                            </button>
+                                            <button className="flex-1 md:flex-none bg-amber-500 text-zinc-950 px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20">
+                                                <Icons.Maximize2 className="w-3 h-3" /> Apresentar
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Workspace do Simulador */}
+                                    <div className="flex-1 bg-zinc-900 border border-zinc-800 rounded-2xl flex flex-col md:flex-row overflow-hidden shadow-2xl relative min-h-[400px]">
+                                        
+                                        {/* Toolbar (Topo no Mobile, Lateral no Desktop) */}
+                                        <div className="w-full md:w-64 border-b md:border-b-0 md:border-r border-zinc-800 bg-zinc-950/50 p-4 flex flex-col gap-4">
+                                            <div>
+                                                <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Análise</div>
+                                                <select className="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-xs text-white outline-none">
+                                                    <option>Design de Sorriso (DSD)</option>
+                                                    <option>Harmonização Facial</option>
+                                                    <option>Transplante Capilar</option>
+                                                </select>
+                                            </div>
+
+                                            {/* Esconde parâmetros finos no mobile para economizar espaço */}
+                                            <div className="flex-1 hidden md:block">
+                                                <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-3">Parâmetros IA</div>
+                                                <div className="space-y-4">
+                                                    <div className="space-y-1">
+                                                        <div className="flex justify-between text-[10px] text-zinc-300"><span>Proporção Áurea</span><span className="text-amber-500">Auto</span></div>
+                                                        <div className="h-1 bg-zinc-800 rounded-full overflow-hidden"><div className="h-full bg-amber-500 w-[80%]"></div></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <button 
+                                                onClick={handleGenerateAI}
+                                                disabled={isProcessing || simStep === 2}
+                                                className={`w-full py-3 md:py-2.5 rounded-lg text-xs font-bold flex justify-center items-center gap-2 transition-all ${simStep === 2 ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 'bg-gradient-to-r from-amber-500 to-amber-600 text-zinc-950'}`}
+                                            >
+                                                {isProcessing ? (
+                                                    <><div className="w-3 h-3 border-2 border-zinc-900 border-t-transparent rounded-full animate-spin"></div> Analisando...</>
+                                                ) : simStep === 2 ? (
+                                                    <><Icons.CheckCircle2 className="w-3 h-3" /> Concluído</>
+                                                ) : (
+                                                    <><Icons.Wand2 className="w-3 h-3" /> Gerar Projeção</>
+                                                )}
+                                            </button>
+                                        </div>
+
+                                        {/* Área de Visualização da Foto */}
+                                        <div className="flex-1 relative bg-black flex items-center justify-center overflow-hidden touch-none">
+                                            
+                                            {/* Step 0: Upload */}
+                                            {simStep === 0 && (
+                                                <div className="text-center p-6">
+                                                    <div className="w-16 h-16 rounded-full bg-zinc-800/50 border border-dashed border-zinc-600 flex items-center justify-center mx-auto mb-3">
+                                                        <Icons.Camera className="w-6 h-6 text-zinc-500" />
+                                                    </div>
+                                                    <h3 className="text-white font-bold text-sm mb-1">Upload da Foto</h3>
+                                                    <p className="text-zinc-500 text-xs mb-4">Adicione a foto frontal do paciente.</p>
+                                                    <button onClick={() => setSimStep(1)} className="text-amber-500 text-[10px] font-bold uppercase tracking-widest border border-amber-500/30 px-4 py-2 rounded-full">Usar Foto Demo</button>
+                                                </div>
+                                            )}
+
+                                            {/* Step 1: Processing */}
+                                            {simStep === 1 && (
+                                                <div className="absolute inset-0 w-full h-full flex items-center justify-center">
+                                                    <img src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=800&q=80" alt="Base" className="absolute inset-0 w-full h-full object-cover opacity-50 grayscale" />
+                                                    <div className="absolute top-0 left-0 w-full h-1 bg-amber-500 shadow-[0_0_15px_#f59e0b] animate-scan"></div>
+                                                    <div className="z-10 bg-black/80 px-4 py-3 rounded-xl border border-zinc-700 flex flex-col items-center">
+                                                        <Icons.BrainCircuit className="w-6 h-6 text-amber-500 mb-1 animate-pulse" />
+                                                        <div className="text-[10px] font-bold tracking-widest uppercase text-white">Analisando...</div>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            {/* Step 2: Result (Slider Antes/Depois) */}
+                                            {simStep === 2 && (
+                                                <div className="absolute inset-0 w-full h-full" 
+                                                    onMouseMove={handleSliderMove}
+                                                    onTouchMove={handleSliderMove}
+                                                >
+                                                    <img src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=800&q=80" className="absolute inset-0 w-full h-full object-cover filter brightness-75 sepia-[0.2]" />
+                                                    <div className="absolute inset-0 overflow-hidden" style={{ width: `${sliderPos}%` }}>
+                                                        <img src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=800&q=80" className="absolute top-0 left-0 w-full h-full max-w-none object-cover filter brightness-110 contrast-125 saturate-150" style={{ width: '100vw' }} />
+                                                    </div>
+
+                                                    <div className="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_10px_rgba(0,0,0,0.8)]" style={{ left: `${sliderPos}%` }}>
+                                                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 bg-white rounded-full shadow-lg flex items-center justify-center border-2 border-amber-500">
+                                                            <Icons.SlidersHorizontal className="w-4 h-4 text-zinc-900" />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="absolute top-4 left-4 px-2 py-0.5 bg-black/60 rounded text-[10px] font-bold uppercase text-zinc-400">Atual</div>
+                                                    <div className="absolute top-4 right-4 px-2 py-0.5 bg-amber-500/20 rounded text-[10px] font-bold uppercase text-amber-500 border border-amber-500/30">Projeção IA</div>
+                                                    
+                                                    <button onClick={() => {setSimStep(0); setSliderPos(50);}} className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/80 text-white px-4 py-1.5 rounded-full text-[10px] uppercase border border-zinc-700">
+                                                        Nova Foto
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                        </div>
+                    </main>
+
+                    {/* MENÚ NAVEGAÇÃO INFERIOR (APENAS MOBILE) */}
+                    <nav className="md:hidden fixed bottom-0 left-0 w-full h-16 bg-zinc-950/95 backdrop-blur-lg border-t border-zinc-800 flex items-center justify-around z-50 pb-safe">
+                        <MobileNavItem icon={<Icons.Home className="w-5 h-5"/>} label="Início" active={activeTab==='dashboard'} onClick={()=>setActiveTab('dashboard')} />
+                        <MobileNavItem icon={<Icons.Film className="w-5 h-5"/>} label="Vídeos" active={activeTab==='library'} onClick={()=>setActiveTab('library')} />
+                        <div className="relative -top-5" onClick={()=>setActiveTab('simulator')}>
+                            <div className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-all ${activeTab === 'simulator' ? 'bg-amber-500 text-zinc-950 shadow-amber-500/40' : 'bg-zinc-800 border border-zinc-700 text-amber-500'}`}>
+                                <Icons.BrainCircuit className="w-6 h-6" />
+                            </div>
+                        </div>
+                        <MobileNavItem icon={<Icons.Users className="w-5 h-5"/>} label="Pacientes" active={activeTab==='patients'} onClick={()=>setActiveTab('patients')} />
+                    </nav>
+
+                </div>
+            );
+        };
+
+        // Componentes Menores
+        function NavItem({ icon, label, active, onClick, badge }) {
+            return (
+                <div onClick={onClick} className={`flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer transition-all ${active ? 'bg-zinc-800/80 text-amber-500' : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'}`}>
+                    <div className="flex items-center gap-3">
+                        {React.cloneElement(icon, { className: `w-5 h-5 ${active ? 'text-amber-500' : 'text-zinc-500'}` })}
+                        <span className="text-sm font-medium">{label}</span>
+                    </div>
+                    {badge && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500">{badge}</span>}
+                </div>
+            );
+        }
+
+        function MobileNavItem({ icon, label, active, onClick }) {
+            return (
+                <div onClick={onClick} className={`flex flex-col items-center justify-center w-16 h-full gap-1 cursor-pointer transition-colors ${active ? 'text-amber-500' : 'text-zinc-500'}`}>
+                    {icon}
+                    <span className="text-[9px] font-medium">{label}</span>
+                </div>
+            );
+        }
+
+        function StatCard({ title, value, trend, highlight }) {
+            return (
+                <div className={`p-3 md:p-5 rounded-2xl border flex flex-col justify-center ${highlight ? 'bg-amber-500/10 border-amber-500/30' : 'bg-zinc-900 border-zinc-800'}`}>
+                    <div className="text-[10px] md:text-xs text-zinc-400 font-medium mb-1 line-clamp-1">{title}</div>
+                    <div className={`text-xl md:text-3xl font-serif font-bold mb-0.5 ${highlight ? 'text-amber-500' : 'text-white'}`}>{value}</div>
+                    <div className={`text-[9px] md:text-[10px] font-bold uppercase tracking-wider ${highlight ? 'text-amber-500/80' : 'text-zinc-500'}`}>{trend}</div>
+                </div>
+            );
+        }
+
+        function VideoCard({ title, category, img, time }) {
+            return (
+                <div className="group cursor-pointer">
+                    <div className="relative aspect-video bg-zinc-800 rounded-xl overflow-hidden mb-2 border border-zinc-700">
+                        <img src={img} className="w-full h-full object-cover opacity-70" />
+                        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 bg-black/30 backdrop-blur-sm transition-all">
+                            <div className="w-10 h-10 rounded-full bg-amber-500 flex items-center justify-center text-zinc-900 shadow-lg">
+                                <Icons.Play className="w-4 h-4 ml-0.5" />
+                            </div>
+                        </div>
+                        {time && <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[9px] font-bold px-1.5 rounded">{time}</div>}
+                    </div>
+                    <div className="text-[8px] md:text-[9px] font-bold text-amber-500 uppercase tracking-widest mb-0.5">{category}</div>
+                    <h4 className="text-xs md:text-sm font-bold text-white leading-tight line-clamp-2">{title}</h4>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
